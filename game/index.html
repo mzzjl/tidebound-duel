@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidebound Duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif; color: #f4ead2; overflow: hidden;
+    background: radial-gradient(1200px 700px at 50% -10%, #1d6f7a 0%, #0d3b4c 45%, #06222f 100%);
+    height: 100vh;
+  }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 10px 18px; gap: 6px; }
+  .hero-row { display: flex; align-items: center; gap: 14px; min-height: 64px; }
+  .portrait {
+    width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 32px; border: 3px solid #d9b45b; background: radial-gradient(circle at 35% 30%, #2e8b9a, #0a2e3d);
+    box-shadow: 0 4px 14px rgba(0,0,0,.5); cursor: pointer; flex: none;
+  }
+  .portrait.enemy { background: radial-gradient(circle at 35% 30%, #8a3b4f, #33101f); }
+  .portrait.targetable { outline: 3px solid #ffcf5c; outline-offset: 2px; }
+  .hero-name { font-size: 21px; letter-spacing: .04em; }
+  .hero-sub { font-size: 13px; color: #bcd8d2; font-style: italic; }
+  .life { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 17px; }
+  .pill { background: rgba(0,0,0,.38); border: 1px solid rgba(217,180,91,.65); border-radius: 999px; padding: 5px 14px; }
+  .pill b { color: #ffcf5c; font-size: 20px; }
+  .shells { color: #7fe3d0; letter-spacing: 2px; font-size: 15px; }
+  .board {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px;
+    min-height: 168px; border-radius: 18px; padding: 8px;
+    background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(0,0,0,.22));
+    border: 1px solid rgba(217,180,91,.28);
+  }
+  .board.enemy-board { background: linear-gradient(180deg, rgba(0,0,0,.25), rgba(255,255,255,.04)); }
+  .empty-note { color: rgba(244,234,210,.45); font-style: italic; font-size: 16px; }
+  .card {
+    width: 128px; height: 188px; border-radius: 13px; padding: 8px 9px; position: relative; flex: none;
+    background: linear-gradient(165deg, #fdf6df, #e8d5a8 70%, #d9bd7f); color: #26313a;
+    border: 2px solid #8a6d2f; box-shadow: 0 8px 18px rgba(0,0,0,.45);
+    display: flex; flex-direction: column; transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .card .cost {
+    position: absolute; top: -9px; left: -9px; width: 32px; height: 32px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #5ff0d8, #0e7d74); color: #04302c;
+    display: grid; place-items: center; font-weight: bold; font-size: 18px; border: 2px solid #d9b45b; z-index: 2;
+  }
+  .card .cname { font-size: 14.5px; font-weight: bold; line-height: 1.12; min-height: 33px; padding-left: 16px; }
+  .card .art {
+    height: 54px; border-radius: 8px; display: grid; place-items: center; font-size: 36px; color: #fff;
+    text-shadow: 0 2px 8px rgba(0,0,0,.55); border: 1px solid rgba(0,0,0,.25); margin: 2px 0 5px;
+  }
+  .card .tribe { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #6b5836; text-align: center; }
+  .card .text { font-size: 12px; line-height: 1.25; text-align: center; flex: 1; padding-top: 3px; }
+  .card .stats { display: flex; justify-content: space-between; font-weight: bold; font-size: 19px; }
+  .card .atk { color: #b23a2e; } .card .hp { color: #1c6e4a; } .card .hp.hurt { color: #c0392b; }
+  .hand { display: flex; justify-content: center; gap: 10px; min-height: 184px; align-items: flex-end; }
+  .hand .card { cursor: pointer; }
+  .hand .card.playable:hover { transform: translateY(-16px) scale(1.05); box-shadow: 0 16px 30px rgba(0,0,0,.55); }
+  .hand .card.unplayable { filter: grayscale(.55) brightness(.72); cursor: default; }
+  .board .card.ready { outline: 3px solid #7fe3d0; outline-offset: 1px; cursor: pointer; }
+  .board .card.selected { outline: 3px solid #ffcf5c; transform: translateY(-8px); }
+  .board .card.targetable { outline: 3px solid #ff7a5c; cursor: crosshair; }
+  .board .card.sleeping { filter: saturate(.55) brightness(.85); }
+  .midbar { display: flex; align-items: center; gap: 16px; min-height: 46px; }
+  #log { flex: 1; font-style: italic; color: #d8e8df; font-size: 16.5px; text-align: center; }
+  button {
+    font-family: inherit; font-size: 17px; font-weight: bold; letter-spacing: .03em; cursor: pointer;
+    color: #2a1e05; background: linear-gradient(180deg, #ffe08a, #d9a93b); border: 2px solid #8a6d2f;
+    border-radius: 999px; padding: 9px 26px; box-shadow: 0 5px 14px rgba(0,0,0,.45);
+  }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { filter: grayscale(.7) brightness(.7); cursor: default; }
+  .overlay {
+    position: fixed; inset: 0; display: grid; place-items: center; z-index: 10; text-align: center;
+    background: radial-gradient(900px 600px at 50% 38%, rgba(29,111,122,.88), rgba(4,26,36,.96));
+  }
+  .overlay h1 { font-size: 76px; letter-spacing: .06em; color: #ffe9b0; text-shadow: 0 4px 24px rgba(0,0,0,.6); }
+  .overlay h2 { font-size: 24px; font-weight: normal; font-style: italic; color: #bcd8d2; margin: 8px 0 22px; }
+  .overlay p { max-width: 640px; margin: 0 auto 14px; font-size: 17.5px; line-height: 1.5; color: #e9f0e4; }
+  .overlay .fan { display: flex; justify-content: center; gap: 12px; margin: 18px 0 24px; }
+  .overlay .fan .card:nth-child(1) { transform: rotate(-7deg) translateY(8px); }
+  .overlay .fan .card:nth-child(3) { transform: rotate(7deg) translateY(8px); }
+  .hidden { display: none !important; }
+  .score-line { font-size: 20px; color: #ffcf5c; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="overlay" class="overlay"></div>
+<script src="src/cards.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
